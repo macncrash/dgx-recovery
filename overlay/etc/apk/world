@@ -1,0 +1,9 @@
+alpine-base
+dhcpcd
+dhcpcd-openrc
+e2fsprogs
+e2fsprogs-extra
+openssh
+openssl
+partx
+sfdisk

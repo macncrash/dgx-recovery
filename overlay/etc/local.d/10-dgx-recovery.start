@@ -1,0 +1,55 @@
+#!/bin/sh
+# ==============================================================================
+# /etc/local.d/10-dgx-recovery.start
+# Runs automatically at OpenRC default runlevel on boot.
+# ==============================================================================
+
+# shellcheck source=/dev/null
+. /usr/local/sbin/dgx-recovery-lib.sh
+
+# Ensure simpledrm is loaded so HDMI fbcon takes over from dummy console
+modprobe simpledrm 2>/dev/null || true
+
+log_msg "=== DGX Spark Alpine Recovery Boot Initializer ==="
+load_storage_modules
+load_recovery_config || true
+
+# Auto-detect target SSD (without modifying it)
+detect_target_root || true
+
+# Bring up live networking (DHCP + fallback static IP peek from target SSD)
+setup_live_network || true
+
+# Start live Alpine SSH server
+setup_live_sshd || true
+
+# Save boot diagnostics (IPs, disks, target SSD detection) to USB logs
+{
+    echo "=== BOOT DIAGNOSTICS ==="
+    uname -a
+    blkid 2>/dev/null || true
+    echo "=== NETWORK INTERFACES ==="
+    ip link show 2>/dev/null || true
+    ip -4 addr show 2>/dev/null || true
+    echo "=== FRAMEBUFFER / DRM ==="
+    ls -la /dev/fb* /dev/dri* 2>/dev/null || true
+    echo "=== LOADED MODULES ==="
+    lsmod 2>/dev/null || true
+} >> "$LOG_LOCAL"
+save_log_to_usb "boot" || true
+
+# Print concise boot status directly to HDMI console (<=58 cols)
+if [ -w /dev/tty0 ]; then
+    {
+        echo ""
+        echo "=========================================================="
+        echo "  Alpine Recovery Ready [$(uname -m)]"
+        echo "  SSD : $(get_target_dev || echo 'none detected')"
+        echo "  Net : $(get_live_ipv4_summary || echo 'none')"
+        echo "  Starting recovery menu on tty1..."
+        echo "=========================================================="
+    } > /dev/tty0 2>/dev/null || true
+fi
+
+# Run any opt-in unattended actions configured in /dgx-recovery/recovery.conf
+/usr/local/sbin/dgx-headless-run || true

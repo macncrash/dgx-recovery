@@ -1,0 +1,5 @@
+# Paste one or more SSH public keys (e.g., ssh-ed25519 AAAA... user@host) below.
+# Keys placed here are automatically authorized for:
+#   1) root@<dgx-ip> while booted in the live Alpine recovery USB
+#   2) user1 on the target DGX OS SSD when you run "Install USB SSH keys"
+#      in the recovery menu (or set AUTO_INSTALL_SSH_KEYS=1 in recovery.conf).

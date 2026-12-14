@@ -1,0 +1,3 @@
+#!/bin/sh
+# Auto-login wrapper invoked by /etc/inittab on local consoles
+exec /bin/login -f root

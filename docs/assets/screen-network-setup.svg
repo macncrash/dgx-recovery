@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="450" viewBox="0 0 840 450">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f141c"/>
+      <stop offset="100%" stop-color="#0a0e14"/>
+    </linearGradient>
+    <filter id="shadow2" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect x="12" y="10" width="816" height="426" rx="12" fill="url(#bg2)" stroke="#243041" stroke-width="1.5" filter="url(#shadow2)"/>
+  <rect x="12" y="10" width="816" height="36" rx="12" fill="#161d27"/>
+  <rect x="12" y="34" width="816" height="12" fill="#161d27"/>
+  <line x1="12" y1="46" x2="828" y2="46" stroke="#243041" stroke-width="1"/>
+  <circle cx="34" cy="28" r="6" fill="#ff5f56"/>
+  <circle cx="54" cy="28" r="6" fill="#ffbd2e"/>
+  <circle cx="74" cy="28" r="6" fill="#27c93f"/>
+  <text x="420" y="33" text-anchor="middle" fill="#8b9bb4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13">Network Setup Submenu — Pick NIC / DHCP / Static IP</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15.2" xml:space="preserve">
+    <text x="36" y="78" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="100" fill="#e6edf3" font-weight="bold">  Network Setup (Live Recovery Environment)</text>
+    <text x="36" y="122" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="146" fill="#e6edf3">  <tspan fill="#76b900">[1]</tspan> eth0     <tspan fill="#7ee787">UP  </tspan> 02:00:00:00:00:01 <tspan fill="#79c0ff">192.168.1.50/24</tspan></text>
+    <text x="36" y="168" fill="#8b9bb4">  [2] eth1     DOWN 02:00:00:00:00:02 -</text>
+    <text x="36" y="190" fill="#e6edf3">  <tspan fill="#76b900">[3]</tspan> eth2     <tspan fill="#7ee787">UP  </tspan> 02:00:00:00:00:03 -</text>
+    <text x="36" y="212" fill="#3b4d63">----------------------------------------------------------</text>
+    <text x="36" y="234" fill="#9fb0c7">  GW: <tspan fill="#e6edf3">192.168.1.1 via eth0  </tspan>  DNS: <tspan fill="#e6edf3">1.1.1.1</tspan></text>
+    <text x="36" y="256" fill="#3b4d63">----------------------------------------------------------</text>
+    <text x="36" y="280" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[1]</tspan> Configure interface via DHCP</text>
+    <text x="36" y="302" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[2]</tspan> Configure interface with Static IP / GW / DNS</text>
+    <text x="36" y="324" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[3]</tspan> Import network config from Target SSD</text>
+    <text x="36" y="346" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[4]</tspan> Show routes &amp; test ping</text>
+    <text x="36" y="368" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[5]</tspan> Restart live SSH server (sshd)</text>
+    <text x="36" y="390" fill="#8b9bb4">  [0] Back to Main Menu</text>
+    <text x="36" y="412" fill="#38bdf8">==========================================================</text>
+  </g>
+</svg>

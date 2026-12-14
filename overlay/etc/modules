@@ -1,0 +1,10 @@
+# Load simpledrm so fbcon binds to the UEFI GOP simple-framebuffer on HDMI
+# (Alpine 7.3.7-1-lts sets CONFIG_SYSFB_SIMPLEFB=y + CONFIG_DRM_SIMPLEDRM=m)
+simpledrm
+drm_kms_helper
+nvme_core
+nvme
+ext4
+btrfs
+xfs
+vfat

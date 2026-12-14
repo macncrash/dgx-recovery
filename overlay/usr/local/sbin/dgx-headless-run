@@ -1,0 +1,90 @@
+#!/bin/sh
+# ==============================================================================
+# dgx-headless-run - Opt-in unattended recovery runner driven by recovery.conf
+# ==============================================================================
+
+# shellcheck source=/dev/null
+. /usr/local/sbin/dgx-recovery-lib.sh
+
+load_recovery_config || true
+
+# Check whether ANY unattended target action is enabled
+_any_auto=0
+[ "${AUTO_FIX_SSH_UFW:-0}" = "1" ] && _any_auto=1
+[ "${AUTO_INSTALL_SSH_KEYS:-0}" = "1" ] && _any_auto=1
+[ "${AUTO_RESET_PASSWORD:-0}" = "1" ] && _any_auto=1
+[ "${AUTO_RESET_ROOT_PASSWORD:-0}" = "1" ] && _any_auto=1
+
+if [ "$_any_auto" = "0" ]; then
+    log_quiet "Headless auto-actions all disabled (safe default)."
+    exit 0
+fi
+
+log_msg "=== Starting opt-in unattended headless recovery actions ==="
+_had_error=0
+
+if ! mount_target rw; then
+    log_msg "FATAL: Unable to detect/mount target DGX SSD root read-write."
+    save_log_to_usb "headless-ERROR" || true
+    exit 1
+fi
+
+if [ "${AUTO_FIX_SSH_UFW:-0}" = "1" ]; then
+    log_msg "Action: AUTO_FIX_SSH_UFW=1"
+    fix_target_ssh_and_ufw || _had_error=1
+fi
+
+if [ "${AUTO_INSTALL_SSH_KEYS:-0}" = "1" ]; then
+    log_msg "Action: AUTO_INSTALL_SSH_KEYS=1 (user=${TARGET_USER:-user1})"
+    install_usb_ssh_keys_to_target "${TARGET_USER:-user1}" || _had_error=1
+fi
+
+if [ "${AUTO_RESET_PASSWORD:-0}" = "1" ]; then
+    if [ -n "${TARGET_NEW_PASSWORD:-}" ]; then
+        log_msg "Action: AUTO_RESET_PASSWORD=1 (user=${TARGET_USER:-user1})"
+        reset_target_password "${TARGET_USER:-user1}" "$TARGET_NEW_PASSWORD" || _had_error=1
+    else
+        log_msg "WARNING: AUTO_RESET_PASSWORD=1 but TARGET_NEW_PASSWORD is empty; skipping."
+        _had_error=1
+    fi
+fi
+
+if [ "${AUTO_RESET_ROOT_PASSWORD:-0}" = "1" ]; then
+    if [ -n "${ROOT_NEW_PASSWORD:-}" ]; then
+        log_msg "Action: AUTO_RESET_ROOT_PASSWORD=1"
+        reset_target_password "root" "$ROOT_NEW_PASSWORD" || _had_error=1
+    else
+        log_msg "WARNING: AUTO_RESET_ROOT_PASSWORD=1 but ROOT_NEW_PASSWORD is empty; skipping."
+        _had_error=1
+    fi
+fi
+
+unmount_target || _had_error=1
+
+if [ "$_had_error" = "0" ]; then
+    log_msg "=== Unattended headless recovery COMPLETED SUCCESSFULLY ==="
+    save_log_to_usb "headless-SUCCESS" || true
+else
+    log_msg "=== Unattended headless recovery COMPLETED WITH ERRORS ==="
+    save_log_to_usb "headless-ERROR" || true
+fi
+
+case "${AUTO_ACTION_AFTER:-none}" in
+    poweroff)
+        log_msg "AUTO_ACTION_AFTER=poweroff -> powering off in 3 seconds..."
+        save_log_to_usb "headless-final" || true
+        sync
+        sleep 3
+        poweroff
+        ;;
+    reboot)
+        log_msg "AUTO_ACTION_AFTER=reboot -> rebooting in 3 seconds..."
+        save_log_to_usb "headless-final" || true
+        sync
+        sleep 3
+        reboot
+        ;;
+    *)
+        log_msg "AUTO_ACTION_AFTER=none -> staying booted in recovery environment."
+        ;;
+esac

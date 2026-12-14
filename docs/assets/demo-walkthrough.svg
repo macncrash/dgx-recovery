@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="500" viewBox="0 0 880 500">
+  <defs>
+    <linearGradient id="termBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0e131b"/>
+      <stop offset="100%" stop-color="#090d13"/>
+    </linearGradient>
+    <linearGradient id="progGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#76b900"/>
+    </linearGradient>
+    <style>
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14.5px; }
+      .title { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #8b9bb4; }
+      .pill-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11.5px; font-weight: 600; }
+
+      /* 4-scene 16s loop */
+      .s1 { animation: scene1 16s infinite; }
+      .s2 { animation: scene2 16s infinite; }
+      .s3 { animation: scene3 16s infinite; }
+      .s4 { animation: scene4 16s infinite; }
+
+      .p1 { animation: pill1 16s infinite; }
+      .p2 { animation: pill2 16s infinite; }
+      .p3 { animation: pill3 16s infinite; }
+      .p4 { animation: pill4 16s infinite; }
+
+      .prog { animation: progress 16s linear infinite; transform-origin: 36px 468px; }
+      .blink { animation: cursor 1s step-end infinite; }
+
+      @keyframes scene1 {
+        0%, 23% { opacity: 1; }
+        25%, 99% { opacity: 0; }
+        100% { opacity: 1; }
+      }
+      @keyframes scene2 {
+        0%, 24% { opacity: 0; }
+        26%, 53% { opacity: 1; }
+        55%, 100% { opacity: 0; }
+      }
+      @keyframes scene3 {
+        0%, 54% { opacity: 0; }
+        56%, 80% { opacity: 1; }
+        82%, 100% { opacity: 0; }
+      }
+      @keyframes scene4 {
+        0%, 81% { opacity: 0; }
+        83%, 98% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+
+      @keyframes pill1 { 0%, 24% { opacity: 1; } 25%, 100% { opacity: 0.35; } }
+      @keyframes pill2 { 0%, 24% { opacity: 0.35; } 25%, 54% { opacity: 1; } 55%, 100% { opacity: 0.35; } }
+      @keyframes pill3 { 0%, 54% { opacity: 0.35; } 55%, 81% { opacity: 1; } 82%, 100% { opacity: 0.35; } }
+      @keyframes pill4 { 0%, 81% { opacity: 0.35; } 82%, 100% { opacity: 1; } }
+
+      @keyframes progress {
+        0% { transform: scaleX(0.02); }
+        100% { transform: scaleX(1); }
+      }
+      @keyframes cursor {
+        0%, 50% { opacity: 1; }
+        51%, 100% { opacity: 0; }
+      }
+    </style>
+  </defs>
+
+  <!-- Outer frame -->
+  <rect x="10" y="8" width="860" height="482" rx="12" fill="url(#termBg)" stroke="#243041" stroke-width="1.5"/>
+  <!-- Title bar -->
+  <rect x="10" y="8" width="860" height="36" rx="12" fill="#161d27"/>
+  <rect x="10" y="32" width="860" height="12" fill="#161d27"/>
+  <line x1="10" y1="44" x2="870" y2="44" stroke="#243041" stroke-width="1"/>
+  <circle cx="32" cy="26" r="6" fill="#ff5f56"/>
+  <circle cx="52" cy="26" r="6" fill="#ffbd2e"/>
+  <circle cx="72" cy="26" r="6" fill="#27c93f"/>
+  <text x="440" y="31" text-anchor="middle" class="title">DGX Recovery USB — Live Walkthrough (Boot → Mount → Fix SSH/UFW → Reboot)</text>
+
+  <!-- Step Pills -->
+  <g transform="translate(36, 56)">
+    <g class="p1">
+      <rect x="0" y="0" width="188" height="24" rx="12" fill="#162231" stroke="#38bdf8" stroke-width="1"/>
+      <text x="94" y="16" text-anchor="middle" class="pill-txt" fill="#79c0ff">1. UEFI GRUB Auto-Detect</text>
+    </g>
+    <g class="p2">
+      <rect x="204" y="0" width="188" height="24" rx="12" fill="#162231" stroke="#76b900" stroke-width="1"/>
+      <text x="298" y="16" text-anchor="middle" class="pill-txt" fill="#a5f375">2. Compact HDMI Menu</text>
+    </g>
+    <g class="p3">
+      <rect x="408" y="0" width="188" height="24" rx="12" fill="#162231" stroke="#76b900" stroke-width="1"/>
+      <text x="502" y="16" text-anchor="middle" class="pill-txt" fill="#a5f375">3. Disable UFW + Fix SSH</text>
+    </g>
+    <g class="p4">
+      <rect x="612" y="0" width="196" height="24" rx="12" fill="#162231" stroke="#38bdf8" stroke-width="1"/>
+      <text x="710" y="16" text-anchor="middle" class="pill-txt" fill="#7ee787">4. Clean Reboot &amp; SSH OK</text>
+    </g>
+  </g>
+
+  <!-- SCENE 1: UEFI GRUB Boot -->
+  <g class="s1 mono" xml:space="preserve">
+    <text x="36" y="114" fill="#8b9bb4">GNU GRUB  version 2.16  (UEFI Dual-Arch — $grub_cpu=arm64)</text>
+    <rect x="34" y="128" width="812" height="176" rx="6" fill="#0b1017" stroke="#2a394d" stroke-width="1"/>
+    <rect x="44" y="140" width="792" height="28" rx="4" fill="#1d3522" stroke="#76b900" stroke-width="1"/>
+    <text x="56" y="159" fill="#e6edf3" font-weight="bold">* Alpine ARM64 Recovery &amp; Installer (DGX Spark)</text>
+    <text x="56" y="191" fill="#9fb0c7">  Alpine ARM64 Recovery (Full Debug - Keep Earlycon)</text>
+    <text x="56" y="219" fill="#9fb0c7">  Alpine ARM64 Bare-Metal Installer (Clean / No Overlay)</text>
+    <text x="56" y="247" fill="#9fb0c7">  Alpine ARM64 Recovery (UART 0x16A00000 + HDMI)</text>
+    <text x="56" y="286" fill="#6e7f96">Auto-booting highlighted entry in 1s... (x86_64 uses BOOTX64.EFI)</text>
+
+    <text x="36" y="336" fill="#79c0ff">Loading Alpine ARM64 kernel (/boot/aarch64/vmlinuz-lts)...</text>
+    <text x="36" y="360" fill="#79c0ff">Loading ARM64 initramfs + modloop=boot/aarch64/modloop-lts...</text>
+    <text x="36" y="384" fill="#7ee787">[ok] Unpacked dgx-recovery.apkovl.tar.gz + offline apks/aarch64/</text>
+    <text x="36" y="408" fill="#7ee787">[ok] Loaded simpledrm (HDMI 8x16) + nvme + ext4 + r8169 + mlx5_core</text>
+    <text x="36" y="432" fill="#e6edf3">[ok] Detected target Linux root: /dev/nvme0n1p2 (ext4)</text>
+  </g>
+
+  <!-- SCENE 2: Compact Menu -->
+  <g class="s2 mono" xml:space="preserve">
+    <text x="36" y="112" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="132" fill="#e6edf3" font-weight="bold">  Alpine Recovery &amp; Installer  <tspan fill="#76b900">[aarch64]</tspan></text>
+    <text x="36" y="152" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="174" fill="#9fb0c7">  SSD : <tspan fill="#7ee787">/dev/nvme0n1p2 (ext4, RW)</tspan></text>
+    <text x="36" y="194" fill="#9fb0c7">  Net : <tspan fill="#79c0ff">eth0:192.168.1.50/24</tspan></text>
+    <text x="36" y="214" fill="#3b4d63">----------------------------------------------------------</text>
+    <text x="36" y="236" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[1]</tspan> Mount Target SSD (Read-Write)</text>
+    <rect x="34" y="241" width="520" height="22" rx="3" fill="#182b1d"/>
+    <text x="36" y="256" fill="#e6edf3" font-weight="bold">  <tspan fill="#76b900">[2]</tspan> Fix SSH &amp; Disable UFW (keeps password)</text>
+    <text x="36" y="276" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[3]</tspan> Reset 'user1' Password &amp; Unlock</text>
+    <text x="36" y="296" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[4]</tspan> Reset 'root' / Custom User Password</text>
+    <text x="36" y="316" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[5]</tspan> Install USB SSH Keys to Target</text>
+    <text x="36" y="336" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[6]</tspan> Network Setup (Pick NIC / DHCP / Static IP)</text>
+    <text x="36" y="356" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[7]</tspan> Diagnostics &amp; Manual Partition Select</text>
+    <text x="36" y="376" fill="#e6edf3">  <tspan fill="#d2a8ff" font-weight="bold">[8]</tspan> Install Minimal Alpine Base to Blank Disk</text>
+    <text x="36" y="396" fill="#e6edf3">  <tspan fill="#f0883e" font-weight="bold">[9]</tspan> Root Shell  |  <tspan fill="#f0883e" font-weight="bold">[R]</tspan> Reboot  |  <tspan fill="#f0883e" font-weight="bold">[P]</tspan> Poweroff</text>
+    <text x="36" y="416" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="440" fill="#e6edf3">Select [1-9, R, P, 0=shell]: <tspan fill="#76b900" font-weight="bold">2</tspan></text>
+    <rect x="303" y="427" width="8" height="16" fill="#76b900" class="blink"/>
+  </g>
+
+  <!-- SCENE 3: Fix SSH & Disable UFW Execution -->
+  <g class="s3 mono" xml:space="preserve">
+    <text x="36" y="116" fill="#e6edf3">Disables UFW + enables ssh.service (with backup).</text>
+    <text x="36" y="138" fill="#e6edf3">Proceed? [y/N]: <tspan fill="#76b900" font-weight="bold">y</tspan></text>
+
+    <text x="36" y="176" fill="#8b9bb4">[UTC] Mounted /dev/nvme0n1p2 (/mnt/target) mode=rw fs=ext4</text>
+    <text x="36" y="202" fill="#79c0ff">[UTC] Target UFW disabled in /etc/ufw/ufw.conf</text>
+    <text x="36" y="224" fill="#6e7f96">      (backup saved: /etc/ufw/ufw.conf.bak.20261214-090000)</text>
+    <text x="36" y="250" fill="#79c0ff">[UTC] Removed systemd enable symlink for ufw.service</text>
+    <text x="36" y="276" fill="#79c0ff">[UTC] Enabled target ssh.service -&gt; /usr/lib/systemd/system/ssh.service</text>
+    <text x="36" y="298" fill="#6e7f96">      (disabled Ubuntu 24.04 ssh.socket conflict)</text>
+    <text x="36" y="324" fill="#79c0ff">[UTC] Wrote /etc/ssh/sshd_config.d/00-dgx-recovery.conf on target</text>
+
+    <rect x="34" y="346" width="812" height="44" rx="6" fill="#132a1a" stroke="#2ea043" stroke-width="1"/>
+    <text x="50" y="373" fill="#7ee787" font-weight="bold">SUCCESS: Target SSH enabled &amp; UFW disabled. Existing passwords untouched.</text>
+
+    <text x="36" y="422" fill="#8b9bb4">Log flushed via dd conv=fsync -&gt; /dgx-recovery/logs/latest.log</text>
+  </g>
+
+  <!-- SCENE 4: Clean Reboot & Verified SSH -->
+  <g class="s4 mono" xml:space="preserve">
+    <text x="36" y="116" fill="#e6edf3">Select [1-9, R, P, 0=shell]: <tspan fill="#f0883e" font-weight="bold">R</tspan></text>
+    <text x="36" y="144" fill="#79c0ff">[UTC] Unmounted /mnt/target cleanly</text>
+    <text x="36" y="168" fill="#79c0ff">[UTC] Saved session logs to USB (remounted read-only)</text>
+    <text x="36" y="192" fill="#f0883e">Unmounted cleanly. Rebooting into internal SSD...</text>
+
+    <line x1="36" y1="222" x2="844" y2="222" stroke="#243041" stroke-width="1" stroke-dasharray="6,4"/>
+    <text x="36" y="252" fill="#8b9bb4"># From your workstation after removing the recovery USB:</text>
+    <text x="36" y="280" fill="#e6edf3"><tspan fill="#76b900">$</tspan> ssh user1@192.168.1.50</text>
+    <text x="36" y="308" fill="#9fb0c7">Welcome to NVIDIA DGX OS (Ubuntu 24.04 LTS aarch64)</text>
+    <text x="36" y="336" fill="#e6edf3"><tspan fill="#7ee787">user1@dgx-spark:~$</tspan> sudo ufw status &amp;&amp; systemctl is-active ssh</text>
+    <text x="36" y="362" fill="#79c0ff">Status: inactive</text>
+    <text x="36" y="384" fill="#7ee787">active</text>
+    <rect x="34" y="402" width="812" height="36" rx="6" fill="#132a1a" stroke="#2ea043" stroke-width="1"/>
+    <text x="50" y="425" fill="#7ee787" font-weight="bold">Recovery complete — zero data loss, full backups preserved on SSD.</text>
+  </g>
+
+  <!-- Bottom progress bar -->
+  <rect x="36" y="466" width="808" height="5" rx="2.5" fill="#1c2532"/>
+  <rect x="36" y="466" width="808" height="5" rx="2.5" fill="url(#progGrad)" class="prog"/>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="470" viewBox="0 0 840 470">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f141c"/>
+      <stop offset="100%" stop-color="#0a0e14"/>
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect x="12" y="10" width="816" height="446" rx="12" fill="url(#bg)" stroke="#243041" stroke-width="1.5" filter="url(#shadow)"/>
+  <!-- Title bar -->
+  <rect x="12" y="10" width="816" height="36" rx="12" fill="#161d27"/>
+  <rect x="12" y="34" width="816" height="12" fill="#161d27"/>
+  <line x1="12" y1="46" x2="828" y2="46" stroke="#243041" stroke-width="1"/>
+  <circle cx="34" cy="28" r="6" fill="#ff5f56"/>
+  <circle cx="54" cy="28" r="6" fill="#ffbd2e"/>
+  <circle cx="74" cy="28" r="6" fill="#27c93f"/>
+  <text x="420" y="33" text-anchor="middle" fill="#8b9bb4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13">tty1 — root@dgx-recovery — 8x16 HDMI Framebuffer (simpledrm)</text>
+
+  <!-- Terminal Body -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="15.5" xml:space="preserve">
+    <text x="36" y="78" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="100" fill="#e6edf3" font-weight="bold">  Alpine Recovery &amp; Installer  <tspan fill="#76b900">[aarch64]</tspan></text>
+    <text x="36" y="122" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="146" fill="#9fb0c7">  SSD : <tspan fill="#7ee787">/dev/nvme0n1p2 (ext4, RW)</tspan></text>
+    <text x="36" y="168" fill="#9fb0c7">  Net : <tspan fill="#79c0ff">eth0:192.168.1.50/24</tspan></text>
+    <text x="36" y="190" fill="#3b4d63">----------------------------------------------------------</text>
+    <text x="36" y="214" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[1]</tspan> Mount Target SSD (Read-Write)</text>
+    <text x="36" y="236" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[2]</tspan> Fix SSH &amp; Disable UFW (keeps password)</text>
+    <text x="36" y="258" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[3]</tspan> Reset 'user1' Password &amp; Unlock</text>
+    <text x="36" y="280" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[4]</tspan> Reset 'root' / Custom User Password</text>
+    <text x="36" y="302" fill="#e6edf3">  <tspan fill="#76b900" font-weight="bold">[5]</tspan> Install USB SSH Keys to Target</text>
+    <text x="36" y="324" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[6]</tspan> Network Setup (Pick NIC / DHCP / Static IP)</text>
+    <text x="36" y="346" fill="#e6edf3">  <tspan fill="#38bdf8" font-weight="bold">[7]</tspan> Diagnostics &amp; Manual Partition Select</text>
+    <text x="36" y="368" fill="#e6edf3">  <tspan fill="#d2a8ff" font-weight="bold">[8]</tspan> Install Minimal Alpine Base to Blank Disk</text>
+    <text x="36" y="390" fill="#e6edf3">  <tspan fill="#f0883e" font-weight="bold">[9]</tspan> Root Shell  |  <tspan fill="#f0883e" font-weight="bold">[R]</tspan> Reboot  |  <tspan fill="#f0883e" font-weight="bold">[P]</tspan> Poweroff</text>
+    <text x="36" y="412" fill="#38bdf8">==========================================================</text>
+    <text x="36" y="438" fill="#e6edf3">Select [1-9, R, P, 0=shell]: <tspan fill="#76b900">2</tspan></text>
+    <rect x="319" y="424" width="9" height="17" fill="#76b900" opacity="0.85"/>
+  </g>
+</svg>

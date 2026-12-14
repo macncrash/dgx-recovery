@@ -1,0 +1,452 @@
+#!/bin/sh
+# ==============================================================================
+# dgx-recovery-menu - Compact Recovery & Alpine Installer Menu (<=58 cols)
+# Works on both ARM64 (DGX Spark) and x86_64 (Intel/AMD), 640x480+ screens.
+# ==============================================================================
+
+# shellcheck source=/dev/null
+. /usr/local/sbin/dgx-recovery-lib.sh
+
+load_recovery_config >/dev/null 2>&1 || true
+
+pause_prompt() {
+    printf '\nPress Enter to continue...'
+    read -r _dummy
+}
+
+read_secret() {
+    _prompt="$1"
+    _var="$2"
+    printf '%s' "$_prompt"
+    stty -echo 2>/dev/null || true
+    trap 'stty echo 2>/dev/null || true' INT TERM
+    IFS= read -r _val
+    stty echo 2>/dev/null || true
+    trap - INT TERM
+    printf '\n'
+    eval "$_var=\$_val"
+}
+
+prompt_reset_password() {
+    _user="$1"
+    echo ""
+    echo "=== Reset Password: $_user ==="
+    if ! mount_target rw; then
+        echo "ERROR: Could not mount target SSD RW."
+        return 1
+    fi
+
+    if ! grep -q "^${_user}:" "$TARGET_MNT/etc/passwd"; then
+        echo "ERROR: User '$_user' not in target /etc/passwd."
+        echo "Users:"
+        awk -F: '$1 == "root" || ($3 >= 1000 && $3 < 65000) { print "  - " $1 }' "$TARGET_MNT/etc/passwd"
+        return 1
+    fi
+
+    _pw1=""
+    _pw2=""
+    read_secret "New password for $_user (blank=cancel): " _pw1
+    [ -n "$_pw1" ] || { echo "Cancelled."; return 0; }
+    read_secret "Confirm password: " _pw2
+    if [ "$_pw1" != "$_pw2" ]; then
+        echo "ERROR: Passwords did not match."
+        return 1
+    fi
+
+    if reset_target_password "$_user" "$_pw1"; then
+        save_log_to_usb "menu" || true
+        echo "OK: Password updated & account unlocked."
+    else
+        echo "ERROR: Password reset failed."
+    fi
+}
+
+select_target_manually() {
+    echo ""
+    echo "=== Available Partitions ==="
+    blkid 2>/dev/null || ls /dev/nvme* /dev/sd* 2>/dev/null
+    echo ""
+    printf 'Partition (e.g. /dev/nvme0n1p2, blank=cancel): '
+    IFS= read -r _dev
+    [ -n "$_dev" ] || return 0
+    [ -b "$_dev" ] || { echo "ERROR: Not a block device."; return 1; }
+    _fs="$(get_fstype "$_dev")"
+    if [ -z "$_fs" ]; then
+        printf 'FS type (ext4/btrfs/xfs): '
+        IFS= read -r _fs
+    fi
+    unmount_target || true
+    printf '%s\n' "$_dev" > "$TARGET_DEV_FILE"
+    printf '%s\n' "$_fs" > "$TARGET_FSTYPE_FILE"
+    printf '\n' > "$TARGET_SUBVOL_FILE"
+    mount_target rw
+}
+
+pick_iface_interactive() {
+    _outvar="$1"
+    echo ""
+    echo "Interfaces:"
+    print_iface_table
+    _def="$(pick_wired_iface "")"
+    printf 'Pick # or name [%s] (0=cancel): ' "${_def:-eth0}"
+    IFS= read -r _sel
+    [ "$_sel" = "0" ] && return 1
+    [ -z "$_sel" ] && _sel="${_def:-eth0}"
+    _res="$(resolve_iface_choice "$_sel")" || {
+        echo "ERROR: Invalid interface '$_sel'."
+        return 1
+    }
+    eval "$_outvar=\$_res"
+    return 0
+}
+
+network_setup_menu() {
+    while true; do
+        clear 2>/dev/null || printf '\n\n'
+        _gw="$(ip route show 2>/dev/null | awk '/^default/{print $3 " via " $5; exit}')"
+        _dns="$(awk '/^nameserver/{print $2; exit}' /etc/resolv.conf 2>/dev/null)"
+        echo "=========================================================="
+        echo "  Network Setup (Live Recovery Environment)"
+        echo "=========================================================="
+        print_iface_table
+        echo "----------------------------------------------------------"
+        printf '  GW: %-22s  DNS: %s\n' "${_gw:-none}" "${_dns:-none}"
+        echo "----------------------------------------------------------"
+        echo "  [1] Configure interface via DHCP"
+        echo "  [2] Configure interface with Static IP / GW / DNS"
+        echo "  [3] Import network config from Target SSD"
+        echo "  [4] Show routes & test ping"
+        echo "  [5] Restart live SSH server (sshd)"
+        echo "  [0] Back to Main Menu"
+        echo "=========================================================="
+        printf 'Select [0-5]: '
+        IFS= read -r _nc || return 0
+
+        case "$_nc" in
+            1)
+                _if=""
+                if pick_iface_interactive _if; then
+                    configure_iface_dhcp "$_if" || true
+                    setup_live_sshd >/dev/null 2>&1 || true
+                    save_log_to_usb "net" || true
+                fi
+                pause_prompt
+                ;;
+            2)
+                _if=""
+                if pick_iface_interactive _if; then
+                    printf 'IPv4/CIDR (e.g. 192.168.1.50/24): '
+                    IFS= read -r _cidr
+                    if [ -n "$_cidr" ]; then
+                        printf 'Gateway IPv4 (blank=none): '
+                        IFS= read -r _gw_in
+                        _dns_def=""
+                        [ -n "$_gw_in" ] && _dns_def="1.1.1.1"
+                        printf 'DNS IPv4 [%s] (blank=none): ' "${_dns_def:-none}"
+                        IFS= read -r _dns_in
+                        [ -z "$_dns_in" ] && [ -n "$_dns_def" ] && _dns_in="$_dns_def"
+                        if configure_iface_static "$_if" "$_cidr" "$_gw_in" "$_dns_in"; then
+                            setup_live_sshd >/dev/null 2>&1 || true
+                            save_log_to_usb "net" || true
+                            echo "OK: $_if configured."
+                        else
+                            echo "ERROR: Failed to apply static IP."
+                        fi
+                    fi
+                fi
+                pause_prompt
+                ;;
+            3)
+                echo ""
+                _was_m=0
+                is_target_mounted && _was_m=1
+                if [ "$_was_m" = "1" ] || mount_target ro; then
+                    if parse_target_network_from_root "$TARGET_MNT"; then
+                        echo "Found: IP=$TARGET_NET_CIDR GW=${TARGET_NET_GW:-none} DNS=${TARGET_NET_DNS:-none}"
+                        _if=""
+                        if pick_iface_interactive _if; then
+                            configure_iface_static "$_if" "$TARGET_NET_CIDR" "$TARGET_NET_GW" "$TARGET_NET_DNS" || true
+                            setup_live_sshd >/dev/null 2>&1 || true
+                        fi
+                    else
+                        echo "No static Netplan/NM config found on target."
+                    fi
+                    [ "$_was_m" = "0" ] && unmount_target
+                else
+                    echo "Target SSD not available."
+                fi
+                pause_prompt
+                ;;
+            4)
+                echo ""
+                echo "=== Routes ==="
+                ip route show 2>/dev/null || true
+                echo "=== /etc/resolv.conf ==="
+                cat /etc/resolv.conf 2>/dev/null || echo "(empty)"
+                _def_ping="$(ip route show 2>/dev/null | awk '/^default/{print $3; exit}')"
+                [ -z "$_def_ping" ] && _def_ping="1.1.1.1"
+                printf '\nPing target [%s] (blank=skip): ' "$_def_ping"
+                IFS= read -r _pt
+                [ -z "$_pt" ] && _pt="$_def_ping"
+                if [ -n "$_pt" ]; then
+                    ping -c 3 -W 2 "$_pt" || true
+                fi
+                pause_prompt
+                ;;
+            5)
+                echo ""
+                setup_live_sshd || true
+                echo "Live SSH restarted."
+                pause_prompt
+                ;;
+            0)
+                return 0
+                ;;
+        esac
+    done
+}
+
+install_alpine_base_menu() {
+    while true; do
+        clear 2>/dev/null || printf '\n\n'
+        _arch="$(uname -m)"
+        _ips="$(get_live_ipv4_summary)"
+        echo "=========================================================="
+        echo "  Install Minimal Alpine Base ($_arch)"
+        echo "=========================================================="
+        echo "  Detected Non-USB Disks:"
+        _disks="$(list_install_target_disks)"
+        if [ -n "$_disks" ]; then
+            printf '%s\n' "$_disks" | sed 's/^/    /'
+        else
+            echo "    (none detected)"
+        fi
+        echo "  Live IP: ${_ips:-none (configure [6] if online needed)}"
+        echo "----------------------------------------------------------"
+        echo "  [1] Guided Alpine Disk Install (setup-alpine)"
+        echo "  [2] Init Blank Disk GPT (512M EFI + ext4 root)"
+        echo "  [3] Enable Online Alpine Mirrors (v3.25) in apk"
+        echo "  [0] Back to Main Menu"
+        echo "=========================================================="
+        printf 'Select [0-3]: '
+        IFS= read -r _ic || return 0
+
+        case "$_ic" in
+            1)
+                echo ""
+                echo "Launching official 'setup-alpine' installer."
+                echo "Notes:"
+                echo " - Local USB apks/ repo is pre-configured."
+                echo " - On ARM64 standard ISO, configure network ([6])"
+                echo "   first so setup-disk can pull grub-efi if needed."
+                echo " - Choose 'sys' mode when asked how to use disk."
+                printf 'Start setup-alpine now? [y/N]: '
+                IFS= read -r _yn
+                case "$_yn" in
+                    y|Y|yes|YES)
+                        unmount_target || true
+                        setup-alpine || true
+                        ;;
+                esac
+                pause_prompt
+                ;;
+            2)
+                echo ""
+                echo "Non-USB disks:"
+                list_install_target_disks | sed 's/^/  /'
+                printf '\nDisk to wipe & format (e.g. /dev/nvme0n1, blank=cancel): '
+                IFS= read -r _disk
+                [ -n "$_disk" ] || continue
+                [ -b "$_disk" ] || { echo "ERROR: $_disk not found."; pause_prompt; continue; }
+                _usbd="/dev/$(get_usb_parent_disk 2>/dev/null || echo NONE)"
+                if [ "$_disk" = "$_usbd" ]; then
+                    echo "REFUSED: $_disk is the recovery USB drive!"
+                    pause_prompt
+                    continue
+                fi
+                echo "WARNING: ALL DATA ON $_disk WILL BE DESTROYED!"
+                printf 'Type ERASE to confirm: '
+                IFS= read -r _conf
+                if [ "$_conf" != "ERASE" ]; then
+                    echo "Cancelled."
+                    pause_prompt
+                    continue
+                fi
+                unmount_target || true
+                printf 'label: gpt\nsize=512M, type=C12A7328-F81F-11D2-BA4B-00A0C93EB93B, name=efi\ntype=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=root\n' \
+                    | sfdisk --wipe always --wipe-partitions always "$_disk"
+                partx -u "$_disk" 2>/dev/null || true
+                sleep 2
+                case "$_disk" in
+                    *nvme*|*mmcblk*) _p1="${_disk}p1"; _p2="${_disk}p2" ;;
+                    *)               _p1="${_disk}1";  _p2="${_disk}2"  ;;
+                esac
+                if command -v mkfs.vfat >/dev/null 2>&1; then
+                    mkfs.vfat -F 32 -n EFI "$_p1" || true
+                else
+                    echo "NOTE: mkfs.vfat not installed offline; EFI part $_p1 created."
+                fi
+                mkfs.ext4 -F -L root "$_p2"
+                printf '%s\n' "$_p2" > "$TARGET_DEV_FILE"
+                printf 'ext4\n' > "$TARGET_FSTYPE_FILE"
+                printf '\n' > "$TARGET_SUBVOL_FILE"
+                mount_target rw || true
+                echo "OK: Formatted $_p2 (ext4) and mounted at $TARGET_MNT"
+                save_log_to_usb "install" || true
+                pause_prompt
+                ;;
+            3)
+                echo ""
+                if ! has_live_ipv4; then
+                    echo "No live IP yet. Configure [6] Network Setup first."
+                else
+                    _repo="/etc/apk/repositories"
+                    grep -q 'v3.25/main' "$_repo" 2>/dev/null || \
+                        echo "https://dl-cdn.alpinelinux.org/alpine/v3.25/main" >> "$_repo"
+                    grep -q 'v3.25/community' "$_repo" 2>/dev/null || \
+                        echo "https://dl-cdn.alpinelinux.org/alpine/v3.25/community" >> "$_repo"
+                    echo "Updated $_repo:"
+                    cat "$_repo"
+                    apk update || true
+                fi
+                pause_prompt
+                ;;
+            0)
+                return 0
+                ;;
+        esac
+    done
+}
+
+while true; do
+    clear 2>/dev/null || printf '\n\n'
+    _arch="$(uname -m)"
+    _tdev="$(get_target_dev)"
+    _tfs="$(get_target_fstype)"
+    if is_target_mounted; then
+        is_target_mounted_rw && _m="RW" || _m="RO"
+        _tinfo="${_tdev} (${_tfs}, ${_m})"
+    elif [ -n "$_tdev" ]; then
+        _tinfo="${_tdev} (${_tfs}, unmounted)"
+    else
+        _tinfo="NONE (blank disk? See [8])"
+    fi
+    _live_ips="$(get_live_ipv4_summary)"
+    [ -z "$_live_ips" ] && _live_ips="none (see [6])"
+
+    cat <<EOF
+==========================================================
+  Alpine Recovery & Installer  [$_arch]
+==========================================================
+  SSD : $_tinfo
+  Net : $_live_ips
+----------------------------------------------------------
+  [1] Mount Target SSD (Read-Write)
+  [2] Fix SSH & Disable UFW (keeps password)
+  [3] Reset '${TARGET_USER:-user1}' Password & Unlock
+  [4] Reset 'root' / Custom User Password
+  [5] Install USB SSH Keys to Target
+  [6] Network Setup (Pick NIC / DHCP / Static IP)
+  [7] Diagnostics & Manual Partition Select
+  [8] Install Minimal Alpine Base to Blank Disk
+  [9] Root Shell  |  [R] Reboot  |  [P] Poweroff
+==========================================================
+EOF
+    printf 'Select [1-9, R, P, 0=shell]: '
+    IFS= read -r _choice || exit 0
+
+    case "$_choice" in
+        1)
+            echo ""
+            if detect_target_root && mount_target rw; then
+                echo "Mounted RW at $TARGET_MNT"
+            else
+                echo "No OS partition found. Try [7] or [8]."
+            fi
+            save_log_to_usb "menu" || true
+            pause_prompt
+            ;;
+        2)
+            echo ""
+            echo "Disables UFW + enables ssh.service (with backup)."
+            printf 'Proceed? [y/N]: '
+            IFS= read -r _yn
+            case "$_yn" in
+                y|Y|yes|YES)
+                    fix_target_ssh_and_ufw
+                    save_log_to_usb "menu" || true
+                    ;;
+                *)
+                    echo "Cancelled."
+                    ;;
+            esac
+            pause_prompt
+            ;;
+        3)
+            prompt_reset_password "${TARGET_USER:-user1}"
+            pause_prompt
+            ;;
+        4)
+            echo ""
+            printf 'Username to reset [root]: '
+            IFS= read -r _u
+            [ -z "$_u" ] && _u="root"
+            prompt_reset_password "$_u"
+            pause_prompt
+            ;;
+        5)
+            echo ""
+            printf 'Target user for SSH keys [%s]: ' "${TARGET_USER:-user1}"
+            IFS= read -r _u
+            [ -z "$_u" ] && _u="${TARGET_USER:-user1}"
+            install_usb_ssh_keys_to_target "$_u"
+            save_log_to_usb "menu" || true
+            pause_prompt
+            ;;
+        6)
+            network_setup_menu
+            ;;
+        7)
+            echo ""
+            show_target_diagnostics
+            printf '\nPick target partition manually? [y/N]: '
+            IFS= read -r _m
+            case "$_m" in
+                y|Y|yes|YES) select_target_manually ;;
+            esac
+            pause_prompt
+            ;;
+        8)
+            install_alpine_base_menu
+            ;;
+        9)
+            echo ""
+            echo "Root shell (type 'exit' to return). Target: $TARGET_MNT"
+            DGX_IN_MENU_SHELL=1 /bin/sh
+            ;;
+        r|R)
+            unmount_target || true
+            save_log_to_usb "menu" || true
+            echo "Unmounted cleanly. Rebooting..."
+            sync
+            reboot
+            exit 0
+            ;;
+        p|P)
+            unmount_target || true
+            save_log_to_usb "menu" || true
+            echo "Unmounted cleanly. Powering off..."
+            sync
+            poweroff
+            exit 0
+            ;;
+        0)
+            echo "Exiting to shell. Run 'dgx-recovery-menu' anytime."
+            exit 0
+            ;;
+        *)
+            echo "Invalid option: $_choice"
+            sleep 1
+            ;;
+    esac
+done

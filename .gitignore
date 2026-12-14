@@ -1,0 +1,14 @@
+# Build artifacts, binaries, logs, and source ISOs
+build/
+iso/
+logs/
+*.iso
+*.img
+*.EFI
+*.efi
+*.log
+*.apkovl.tar.gz
+.DS_Store
+._*
+*.local
+
